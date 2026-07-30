@@ -18,7 +18,7 @@ export default function WelcomeScreen() {
         className="text-brown-900 text-4xl mt-6"
         style={{ fontFamily: 'PlayfairDisplay_700Bold' }}
       >
-        StoryMirror
+        Shrutika
       </Text>
 
       {/* Tagline */}

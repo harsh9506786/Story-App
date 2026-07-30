@@ -50,13 +50,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return unsubscribeProfile;
   }, [user]);
 
-  if (loading) {
-    return (
-      <View className="flex-1 items-center justify-center bg-sepia-100">
-        <ActivityIndicator size="large" color="#c17f3a" />
-      </View>
-    );
-  }
+if (loading) {
+  return <View style={{ flex: 1, backgroundColor: "#fef9f0" }} />;
+}
 
   return (
     <AuthContext.Provider value={{ user, profile, loading }}>

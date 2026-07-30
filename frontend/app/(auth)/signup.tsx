@@ -14,7 +14,7 @@ import Animated, {
   useAnimatedStyle,
   withSpring,
 } from "react-native-reanimated";
-import { Mail, Lock, User } from "lucide-react-native";
+import { Mail, Lock, User, Eye, EyeOff } from "lucide-react-native";
 import { router } from "expo-router";
 import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
 import { auth } from "@/config/firebase";
@@ -32,6 +32,7 @@ export default function Signup() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const scale = useSharedValue(1);
   const buttonStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
@@ -63,7 +64,7 @@ export default function Signup() {
       Toast.show({
         type: "success",
         text1: "Account created 🎉",
-        text2: `Welcome to StoryMirror, ${name}!`,
+        text2: `Welcome to Shrutika, ${name}!`,
       });
 
       router.replace("/(tabs)");
@@ -103,6 +104,9 @@ export default function Signup() {
                 placeholderTextColor="#a07855"
                 value={name}
                 onChangeText={setName}
+                autoCapitalize="words"
+                autoCorrect={false}
+                textContentType="name"
                 className="w-full pl-12 pr-4 py-3.5 rounded-xl bg-sepia-100 border border-sepia-300 text-brown-900"
               />
             </View>
@@ -119,23 +123,45 @@ export default function Signup() {
                 onChangeText={setEmail}
                 keyboardType="email-address"
                 autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="email"
+                textContentType="emailAddress"
                 className="w-full pl-12 pr-4 py-3.5 rounded-xl bg-sepia-100 border border-sepia-300 text-brown-900"
               />
             </View>
 
             {/* Password */}
             <View className="relative justify-center">
+              {/* Lock Icon */}
               <View className="absolute left-4 z-10">
                 <Lock size={20} color="#a07855" />
               </View>
+
               <TextInput
                 placeholder="Password"
                 placeholderTextColor="#a07855"
                 value={password}
                 onChangeText={setPassword}
-                secureTextEntry
-                className="w-full pl-12 pr-4 py-3.5 rounded-xl bg-sepia-100 border border-sepia-300 text-brown-900"
+                secureTextEntry={!showPassword}
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="password-new"
+                textContentType="newPassword"
+                className="w-full pl-12 pr-12 py-3.5 rounded-xl bg-sepia-100 border border-sepia-300 text-brown-900"
               />
+
+              {/* Eye Icon */}
+              <Pressable
+                onPress={() => setShowPassword((prev) => !prev)}
+                className="absolute right-4 z-10"
+                hitSlop={10}
+              >
+                {showPassword ? (
+                  <EyeOff size={20} color="#a07855" />
+                ) : (
+                  <Eye size={20} color="#a07855" />
+                )}
+              </Pressable>
             </View>
 
             <AnimatedPressable

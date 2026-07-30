@@ -5,7 +5,10 @@ import {
   Pressable,
   ScrollView,
   ActivityIndicator,
+  Share,
 } from "react-native";
+import { Image } from "expo-image";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { BlurView } from "expo-blur";
@@ -15,59 +18,75 @@ import {
   Bookmark,
   Share2,
   MoreVertical,
+  MessageCircle,
 } from "lucide-react-native";
 import { fetchStoryById, incrementReadCount } from "@/data/stories";
 import ScreenWrapper from "@/components/screen-wrapper";
 import { useAuth } from "@/context/AuthContext";
 import { toggleBookmark, checkBookmarkStatus } from "@/data/bookmarks";
+import { toggleLike, checkLikeStatus } from "@/data/likes";
 import Toast from "react-native-toast-message";
+import { CommentsModal } from "@/components/story/CommentsModal";
+import { fetchCommentCount } from "@/data/comments";
+import { getContentFont } from "@/utils/textHelpers";
+import { recordRead } from "@/data/readHistory";
+import { StoryReaderSkeleton } from "@/components/skeletons/StoryReaderSkeleton";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Alert } from "react-native";
+import { StyleSheet } from "react-native";
 
-interface StoryDetail {
-  id: string;
-  title: string;
-  content: string;
-  author: string;
-  authorInitials: string;
-  genre: string;
-  readCount: string;
-  coverGradient: string[];
+function formatCount(count: number): string {
+  if (count >= 1000) return `${(count / 1000).toFixed(1)}k`;
+  return count.toString();
 }
 
 export default function StoryReader() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const [story, setStory] = useState<StoryDetail | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [isLiked, setIsLiked] = useState(false);
-  const [isBookmarked, setIsBookmarked] = useState(false);
   const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const [isCommentsOpen, setIsCommentsOpen] = useState(false);
+  const [readTracked, setReadTracked] = useState(false);
+  const insets = useSafeAreaInsets();
 
+  const { data: story, isLoading: loading } = useQuery({
+    queryKey: ["story", id],
+    queryFn: () => fetchStoryById(id!),
+    enabled: !!id,
+  });
+
+  const { data: commentCount = 0 } = useQuery({
+    queryKey: ["commentCount", id],
+    queryFn: () => fetchCommentCount(id!),
+    enabled: !!id,
+  });
+
+  const { data: isBookmarked = false } = useQuery({
+    queryKey: ["bookmarkStatus", user?.uid, id],
+    queryFn: () => checkBookmarkStatus(user!.uid, id!),
+    enabled: !!user && !!id,
+  });
+
+  const { data: isLiked = false } = useQuery({
+    queryKey: ["likeStatus", user?.uid, id],
+    queryFn: () => checkLikeStatus(user!.uid, id!),
+    enabled: !!user && !!id,
+  });
+
+  const likesCount = story?.likesCount ?? 0;
+
+  // Read count + read history — sirf ek baar chalna chahiye jab story pehli baar load ho
   useEffect(() => {
-    async function loadStory() {
-      if (!id) return;
-      try {
-        const data = await fetchStoryById(id);
-        setStory(data);
-        incrementReadCount(id);
-
-        if (user) {
-          const bookmarked = await checkBookmarkStatus(user.uid, id);
-          setIsBookmarked(bookmarked);
-        }
-      } catch (error) {
-        console.log("Failed to load story:", error);
-      } finally {
-        setLoading(false);
-      }
+    if (story && id && !readTracked) {
+      incrementReadCount(id);
+      if (user) recordRead(user.uid, id);
+      setReadTracked(true);
     }
-    loadStory();
-  }, [id, user]);
+  }, [story, id, user, readTracked]);
 
   if (loading) {
     return (
-      <ScreenWrapper>
-        <View className="flex-1 items-center justify-center">
-          <ActivityIndicator size="large" color="#c17f3a" />
-        </View>
+      <ScreenWrapper edges={["top"]}>
+        <StoryReaderSkeleton />
       </ScreenWrapper>
     );
   }
@@ -82,10 +101,43 @@ export default function StoryReader() {
     );
   }
 
-  // Content ko paragraphs me todo (line breaks se)
   const paragraphs = story.content
     .split("\n")
-    .filter((p) => p.trim().length > 0);
+    .filter((p: string) => p.trim().length > 0);
+
+  const handleShare = async () => {
+    try {
+      await Share.share({
+        message: `"${story.title}" by ${story.author} — Read it on Shrutika! 📖`,
+      });
+    } catch (error) {
+      console.log("Share error:", error);
+    }
+  };
+
+  const handleLikeToggle = async () => {
+    if (!user || !id) return;
+    await toggleLike(user.uid, user.displayName || "Someone", id);
+    queryClient.invalidateQueries({ queryKey: ["likeStatus", user.uid, id] });
+    queryClient.invalidateQueries({ queryKey: ["story", id] });
+  };
+
+  const handleBookmarkToggle = async () => {
+    if (!user || !id) return;
+    const newStatus = await toggleBookmark(
+      user.uid,
+      user.displayName || "Someone",
+      id,
+    );
+    queryClient.invalidateQueries({
+      queryKey: ["bookmarkStatus", user.uid, id],
+    });
+    queryClient.invalidateQueries({ queryKey: ["bookmarks", user.uid] });
+    Toast.show({
+      type: "success",
+      text1: newStatus ? "Bookmarked" : "Removed from bookmarks",
+    });
+  };
 
   return (
     <ScreenWrapper edges={["top"]}>
@@ -107,56 +159,140 @@ export default function StoryReader() {
         >
           {story.title}
         </Text>
-        <Pressable className="p-2 rounded-full active:bg-sepia-200">
+        <Pressable
+          onPress={() => {
+            Alert.alert(story?.title || "Options", "", [
+              { text: "Share", onPress: handleShare },
+              {
+                text: "Copy Link",
+                onPress: () => {
+                  Toast.show({
+                    type: "success",
+                    text1: "Link copied (feature coming soon)",
+                  });
+                },
+              },
+              {
+                text: "Report",
+                style: "destructive",
+                onPress: () => {
+                  Toast.show({
+                    type: "success",
+                    text1: "Story reported. Thank you.",
+                  });
+                },
+              },
+              { text: "Cancel", style: "cancel" },
+            ]);
+          }}
+          className="p-2 rounded-full active:bg-sepia-200"
+        >
           <MoreVertical size={20} color="#3d2b1f" />
         </Pressable>
       </BlurView>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 100 }}
+        contentContainerStyle={{ paddingBottom: 100 + insets.bottom }}
       >
         {/* Hero Section */}
-        <View style={{ width: "100%", height: 256 }}>
-          <LinearGradient
-            colors={story.coverGradient as [string, string, ...string[]]}
-            style={{ flex: 1, justifyContent: "flex-end", padding: 24 }}
-          >
-            <LinearGradient
-              colors={["transparent", "rgba(0,0,0,0.4)", "rgba(0,0,0,0.8)"]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 0, y: 1 }}
-              style={{
-                position: "absolute",
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-              }}
-            />
-            <View className="relative z-10">
-              <View className="self-start px-2.5 py-1 bg-white/20 rounded-full mb-3">
-                <Text className="text-xs font-medium text-white">
-                  {story.genre}
+        <View style={{ width: "100%", height: 256, overflow: "hidden" }}>
+          {story.coverImage ? (
+            <View style={{ flex: 1, justifyContent: "flex-end", padding: 24 }}>
+              <Image
+                source={{ uri: story.coverImage }}
+                style={StyleSheet.absoluteFillObject}
+                contentFit="cover"
+                transition={200}
+                cachePolicy="memory-disk"
+              />
+              <LinearGradient
+                colors={["transparent", "rgba(0,0,0,0.4)", "rgba(0,0,0,0.8)"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0, y: 1 }}
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                }}
+              />
+              <View className="relative z-10">
+                <View className="self-start px-2.5 py-1 bg-white/20 rounded-full mb-3">
+                  <Text className="text-xs font-medium text-white">
+                    {story.genre}
+                  </Text>
+                </View>
+                <Text
+                  className={`${getContentFont(story.title, true)} text-3xl font-bold text-white leading-tight mb-2`}
+                >
+                  {story.title}
                 </Text>
+                <Pressable
+                  onPress={() =>
+                    router.push(
+                      `/author/${story.authorId}?name=${encodeURIComponent(story.author)}` as any,
+                    )
+                  }
+                >
+                  <Text className="text-white/80 text-sm">
+                    By <Text className="underline">{story.author}</Text> •{" "}
+                    {story.readCount} reads
+                  </Text>
+                </Pressable>
               </View>
-              <Text className="font-serif-display text-3xl font-bold text-white leading-tight mb-2">
-                {story.title}
-              </Text>
-              <Text className="text-white/80 text-sm">
-                By {story.author} • {story.readCount} reads
-              </Text>
             </View>
-          </LinearGradient>
+          ) : (
+            <LinearGradient
+              colors={story.coverGradient as [string, string, ...string[]]}
+              style={{ flex: 1, justifyContent: "flex-end", padding: 24 }}
+            >
+              <LinearGradient
+                colors={["transparent", "rgba(0,0,0,0.4)", "rgba(0,0,0,0.8)"]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 0, y: 1 }}
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                }}
+              />
+              <View className="relative z-10">
+                <View className="self-start px-2.5 py-1 bg-white/20 rounded-full mb-3">
+                  <Text className="text-xs font-medium text-white">
+                    {story.genre}
+                  </Text>
+                </View>
+                <Text className="font-serif-display text-3xl font-bold text-white leading-tight mb-2">
+                  {story.title}
+                </Text>
+                <Pressable
+                  onPress={() =>
+                    router.push(
+                      `/author/${story.authorId}?name=${encodeURIComponent(story.author)}` as any,
+                    )
+                  }
+                >
+                  <Text className="text-white/80 text-sm">
+                    By <Text className="underline">{story.author}</Text> •{" "}
+                    {story.readCount} reads
+                  </Text>
+                </Pressable>
+              </View>
+            </LinearGradient>
+          )}
         </View>
 
         {/* Story Content */}
         <View className="px-6 py-8">
           <View className="gap-6">
-            {paragraphs.map((paragraph, idx) => (
+            {paragraphs.map((paragraph: string, idx: number) => (
               <Text
                 key={idx}
-                className="font-serif text-lg leading-relaxed text-brown-900"
+                className={`${getContentFont(paragraph)} text-lg leading-relaxed text-brown-900`}
               >
                 {paragraph}
               </Text>
@@ -174,29 +310,27 @@ export default function StoryReader() {
       </ScrollView>
 
       {/* Bottom Action Bar */}
-      <View className="absolute bottom-0 left-0 right-0 p-4 border-t border-sepia-200 flex-row items-center justify-around bg-sepia-50/95">
-        <Pressable
-          onPress={() => setIsLiked(!isLiked)}
-          className="items-center gap-1"
-        >
+      <View
+        className="absolute bottom-0 left-0 right-0 border-t border-sepia-200 flex-row items-center justify-around bg-sepia-50/95"
+        style={{
+          paddingTop: 16,
+          paddingBottom: 16 + insets.bottom,
+          paddingHorizontal: 16,
+        }}
+      >
+        <Pressable onPress={handleLikeToggle} className="items-center gap-1">
           <Heart
             size={24}
             color={isLiked ? "#f43f5e" : "#7a5c44"}
             fill={isLiked ? "#f43f5e" : "none"}
           />
-          <Text className="text-[10px] font-medium text-brown-600">Like</Text>
+          <Text className="text-[10px] font-medium text-brown-600">
+            {likesCount > 0 ? formatCount(likesCount) : "Like"}
+          </Text>
         </Pressable>
 
         <Pressable
-          onPress={async () => {
-            if (!user || !id) return;
-            const newStatus = await toggleBookmark(user.uid, id);
-            setIsBookmarked(newStatus);
-            Toast.show({
-              type: "success",
-              text1: newStatus ? "Bookmarked" : "Removed from bookmarks",
-            });
-          }}
+          onPress={handleBookmarkToggle}
           className="items-center gap-1"
         >
           <Bookmark
@@ -207,11 +341,33 @@ export default function StoryReader() {
           <Text className="text-[10px] font-medium text-brown-600">Save</Text>
         </Pressable>
 
-        <Pressable className="items-center gap-1">
+        <Pressable
+          onPress={() => setIsCommentsOpen(true)}
+          className="items-center gap-1"
+        >
+          <MessageCircle size={24} color="#7a5c44" />
+          <Text className="text-[10px] font-medium text-brown-600">
+            {commentCount > 0 ? formatCount(commentCount) : "Comment"}
+          </Text>
+        </Pressable>
+
+        <Pressable onPress={handleShare} className="items-center gap-1">
           <Share2 size={24} color="#7a5c44" />
           <Text className="text-[10px] font-medium text-brown-600">Share</Text>
         </Pressable>
       </View>
+
+      <CommentsModal
+        visible={isCommentsOpen}
+        onClose={() => setIsCommentsOpen(false)}
+        storyId={id!}
+        onCommentAdded={() =>
+          queryClient.invalidateQueries({ queryKey: ["commentCount", id] })
+        }
+        onCommentDeleted={() =>
+          queryClient.invalidateQueries({ queryKey: ["commentCount", id] })
+        }
+      />
     </ScreenWrapper>
   );
 }

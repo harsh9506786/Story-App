@@ -1,4 +1,5 @@
 import { View, Text, Pressable } from "react-native";
+import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Circle, Path } from "react-native-svg";
 import Animated, {
@@ -8,15 +9,19 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 import { BookOpen } from "lucide-react-native";
+import { getContentFont } from "@/utils/textHelpers";
+import { memo } from "react";
 
 export interface StoryData {
-   id: string
+  id: string;
   title: string;
   author: string;
   authorInitials: string;
   genre: string;
   readCount: string;
   coverGradient: readonly [string, string, ...string[]]; // min 2 colors
+  coverImage?: string | null;
+  isPublished?: boolean;
   excerpt?: string;
   isNew?: boolean;
   isTrending?: boolean;
@@ -29,13 +34,14 @@ interface StoryCardProps extends StoryData {
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-export function StoryCard({
+function StoryCardComponent({
   title,
   author,
   authorInitials,
   genre,
   readCount,
   coverGradient,
+  coverImage,
   isNew,
   isTrending,
   index = 0,
@@ -62,40 +68,64 @@ export function StoryCard({
     >
       {/* Cover Thumbnail */}
       <View className="relative">
-        <LinearGradient
-          colors={coverGradient}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{
-            width: 80,
-            height: 112,
-            borderRadius: 8,
-            shadowColor: "#000",
-            shadowOffset: { width: 0, height: 2 },
-            shadowOpacity: 0.15,
-            shadowRadius: 8,
-            elevation: 4,
-            overflow: "hidden",
-          }}
-        >
-          {/* Abstract pattern overlay */}
-          <Svg
-            width="100%"
-            height="100%"
-            viewBox="0 0 80 110"
-            style={{ position: "absolute", opacity: 0.2 }}
+        {coverImage ? (
+          <View
+            style={{
+              width: 80,
+              height: 112,
+              borderRadius: 8,
+              shadowColor: "#000",
+              shadowOffset: { width: 0, height: 2 },
+              shadowOpacity: 0.15,
+              shadowRadius: 8,
+              elevation: 4,
+              overflow: "hidden",
+            }}
           >
-            <Circle cx="60" cy="20" r="25" fill="white" opacity={0.3} />
-            <Circle cx="15" cy="90" r="20" fill="white" opacity={0.2} />
-            <Path
-              d="M0 60 Q40 40 80 70"
-              stroke="white"
-              strokeWidth={2}
-              fill="none"
-              opacity={0.3}
+            <Image
+              source={{ uri: coverImage }}
+              style={{ width: "100%", height: "100%" }}
+              contentFit="cover"
+              transition={200}
+              cachePolicy="memory-disk"
             />
-          </Svg>
-        </LinearGradient>
+          </View>
+        ) : (
+          <LinearGradient
+            colors={coverGradient}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={{
+              width: 80,
+              height: 112,
+              borderRadius: 8,
+              shadowColor: "#000",
+              shadowOffset: { width: 0, height: 2 },
+              shadowOpacity: 0.15,
+              shadowRadius: 8,
+              elevation: 4,
+              overflow: "hidden",
+            }}
+          >
+            {/* Abstract pattern overlay */}
+            <Svg
+              width="100%"
+              height="100%"
+              viewBox="0 0 80 110"
+              style={{ position: "absolute", opacity: 0.2 }}
+            >
+              <Circle cx="60" cy="20" r="25" fill="white" opacity={0.3} />
+              <Circle cx="15" cy="90" r="20" fill="white" opacity={0.2} />
+              <Path
+                d="M0 60 Q40 40 80 70"
+                stroke="white"
+                strokeWidth={2}
+                fill="none"
+                opacity={0.3}
+              />
+            </Svg>
+          </LinearGradient>
+        )}
 
         {/* Badges */}
         {isNew && (
@@ -115,7 +145,7 @@ export function StoryCard({
         <View>
           <Text
             numberOfLines={2}
-            className="font-serif text-[15px] font-medium leading-tight text-brown-900"
+            className={`${getContentFont(title)} text-[15px] font-medium leading-tight text-brown-900`}
           >
             {title}
           </Text>
@@ -149,3 +179,5 @@ export function StoryCard({
     </AnimatedPressable>
   );
 }
+
+export const StoryCard = memo(StoryCardComponent);

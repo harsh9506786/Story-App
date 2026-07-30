@@ -1,5 +1,6 @@
 import { View, Text, Pressable } from "react-native";
 import { StoryCard, StoryData } from "./StoryCard";
+import { memo } from "react";
 
 interface TrendingSectionProps {
   title: string;
@@ -7,14 +8,16 @@ interface TrendingSectionProps {
   stories: StoryData[];
   showSeeAll?: boolean;
   onStoryClick?: (story: StoryData) => void;
+  onSeeAll?: () => void;
 }
 
-export function TrendingSection({
+function TrendingSectionComponent({
   title,
   emoji,
   stories,
   showSeeAll = true,
   onStoryClick,
+  onSeeAll,
 }: TrendingSectionProps) {
   return (
     <View className="px-4">
@@ -24,7 +27,7 @@ export function TrendingSection({
           {title} {emoji}
         </Text>
         {showSeeAll && (
-          <Pressable>
+          <Pressable onPress={onSeeAll} hitSlop={8}>
             <Text className="text-sm font-medium text-amber-warm">
               See all
             </Text>
@@ -46,3 +49,4 @@ export function TrendingSection({
     </View>
   );
 }
+export const TrendingSection = memo(TrendingSectionComponent);

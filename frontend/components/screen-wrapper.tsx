@@ -1,5 +1,6 @@
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ReactNode } from "react";
+import { useTheme } from "@/context/ThemeContext";
 
 type ScreenWrapperProps = {
   children: ReactNode;
@@ -12,8 +13,13 @@ export default function ScreenWrapper({
   className = "",
   edges = ["top"],
 }: ScreenWrapperProps) {
+  const { isDarkMode } = useTheme();
+
   return (
-    <SafeAreaView edges={edges} className={`flex-1 bg-sepia-100 ${className}`}>
+    <SafeAreaView
+      edges={edges}
+      className={`flex-1 ${isDarkMode ? "bg-dark-bg" : "bg-sepia-100"} ${className}`}
+    >
       {children}
     </SafeAreaView>
   );

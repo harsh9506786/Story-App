@@ -2,8 +2,8 @@ import axios from "axios";
 import { API_BASE_URL } from "@/config/api";
 import { StoryData } from "@/components/home/StoryCard";
 
-export async function toggleBookmark(userId: string, storyId: string) {
-  const res = await axios.post(`${API_BASE_URL}/bookmarks`, { userId, storyId });
+export async function toggleBookmark(userId: string, userName: string, storyId: string) {
+  const res = await axios.post(`${API_BASE_URL}/bookmarks`, { userId, userName, storyId });
   return res.data.bookmarked as boolean;
 }
 
@@ -22,6 +22,7 @@ export async function fetchUserBookmarks(userId: string): Promise<StoryData[]> {
     genre: s.genre,
     readCount: formatReadCount(s.readCount),
     coverGradient: s.coverGradient,
+    coverImage: s.coverImage || null,
   }));
 }
 

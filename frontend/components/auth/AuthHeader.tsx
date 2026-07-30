@@ -20,7 +20,7 @@ export function AuthHeader() {
         </View>
       </View>
       <Text className="font-serif-display text-3xl font-bold text-brown-900">
-        StoryMirror
+        Shrutika
       </Text>
       <Text className="text-sm mt-2 text-brown-600">
         Every great story begins here.

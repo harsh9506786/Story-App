@@ -19,13 +19,9 @@ export default function SplashScreen() {
     return () => clearTimeout(timer);
   }, [fontsLoaded]);
 
-  if (!fontsLoaded) {
-    return (
-      <View className="flex-1 items-center justify-center bg-sepia-50">
-        <ActivityIndicator color="#c17f3a" />
-      </View>
-    );
-  }
+ if (!fontsLoaded) {
+  return <View style={{ flex: 1, backgroundColor: "#fef9f0" }} />;
+}
 
   return <WelcomeScreen />;
 }

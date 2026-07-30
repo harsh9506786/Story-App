@@ -1,9 +1,12 @@
 const Bookmark = require("../models/Bookmark");
 
 // POST /api/bookmarks — toggle (agar hai to hatao, nahi hai to add karo)
+const Story = require("../models/Story");
+const Notification = require("../models/Notification");
+
 exports.toggleBookmark = async (req, res) => {
   try {
-    const { userId, storyId } = req.body;
+    const { userId, userName, storyId } = req.body;
 
     const existing = await Bookmark.findOne({ userId, storyId });
 
@@ -12,13 +15,25 @@ exports.toggleBookmark = async (req, res) => {
       return res.json({ bookmarked: false });
     } else {
       await Bookmark.create({ userId, storyId });
+
+      const story = await Story.findById(storyId);
+      if (story && story.authorId !== userId) {
+        await Notification.create({
+          userId: story.authorId,
+          type: "bookmark",
+          fromUserId: userId,
+          fromUserName: userName || "Someone",
+          storyId: story._id,
+          storyTitle: story.title,
+        });
+      }
+
       return res.json({ bookmarked: true });
     }
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
 };
-
 // GET /api/bookmarks/:userId — user ki saari bookmarked stories (populated)
 exports.getUserBookmarks = async (req, res) => {
   try {

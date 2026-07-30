@@ -15,7 +15,7 @@ import {
   User,
 } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useEffect } from "react";
+import { useEffect, memo } from "react";
 
 export type TabId = "home" | "explore" | "write" | "library" | "profile";
 
@@ -35,7 +35,7 @@ const tabs: { id: TabId; label: string; icon: typeof BookOpen }[] = [
 const ACTIVE_COLOR = "#c17f3a"; // amber-warm
 const INACTIVE_COLOR = "#7a5c44"; // brown-700
 
-function TabButton({
+function TabButtonComponent({
   tab,
   isActive,
   onPress,
@@ -52,10 +52,7 @@ function TabButton({
   }, [isActive]);
 
   const iconStyle = useAnimatedStyle(() => ({
-    transform: [
-      { scale: pressScale.value },
-      { translateY: isActive ? -2 : 0 },
-    ],
+    transform: [{ scale: pressScale.value }, { translateY: isActive ? -2 : 0 }],
   }));
 
   const Icon = tab.icon;
@@ -94,6 +91,8 @@ function TabButton({
     </Pressable>
   );
 }
+
+const TabButton = memo(TabButtonComponent);
 
 export function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
   const insets = useSafeAreaInsets();
