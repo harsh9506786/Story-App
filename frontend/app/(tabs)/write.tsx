@@ -30,7 +30,8 @@ import { uploadImage } from "@/data/upload";
 import { Image as ImageIcon, X } from "lucide-react-native";
 import { getContentFont } from "@/utils/textHelpers";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
-import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
+
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const genreOptions = [
   { name: "Romance", emoji: "💕" },
@@ -90,7 +91,8 @@ function WriteContent() {
   );
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const tabBarHeight = useBottomTabBarHeight();
+  const insets = useSafeAreaInsets();
+  const tabBarHeight = 64 + insets.bottom;
   const [publishing, setPublishing] = useState(false);
   const [loadingExisting, setLoadingExisting] = useState(isEditMode);
 

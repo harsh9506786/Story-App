@@ -1,27 +1,30 @@
-import { useEffect } from 'react';
-import { View, ActivityIndicator } from 'react-native';
-import { useFonts, PlayfairDisplay_700Bold } from '@expo-google-fonts/playfair-display';
-import { router } from 'expo-router';
-import WelcomeScreen from '@/components/WelcomeScreen';
+import { useEffect } from "react";
+import { router } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
+import WelcomeScreen from "@/components/WelcomeScreen";
+import { fetchTrendingStories, fetchAllStories } from "@/data/stories";
 
 export default function SplashScreen() {
-  const [fontsLoaded] = useFonts({
-    PlayfairDisplay_700Bold,
-  });
+  const queryClient = useQueryClient();
 
   useEffect(() => {
-    if (!fontsLoaded) return;
+    // Home screen data prefetch
+    queryClient.prefetchQuery({
+      queryKey: ["trendingStories"],
+      queryFn: () => fetchTrendingStories(1, 10),
+    });
+
+    queryClient.prefetchQuery({
+      queryKey: ["newArrivals"],
+      queryFn: () => fetchAllStories(undefined, 1, 5),
+    });
 
     const timer = setTimeout(() => {
-      router.replace('/(tabs)'); // hamesha Home, auth check nahi
+      router.replace("/(tabs)");
     }, 2500);
 
     return () => clearTimeout(timer);
-  }, [fontsLoaded]);
-
- if (!fontsLoaded) {
-  return <View style={{ flex: 1, backgroundColor: "#fef9f0" }} />;
-}
+  }, [queryClient]);
 
   return <WelcomeScreen />;
 }

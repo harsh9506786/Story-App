@@ -6,7 +6,6 @@ import {
   Pressable,
   KeyboardAvoidingView,
   Platform,
-  Alert,
 } from "react-native";
 import Animated, {
   FadeIn,
@@ -14,7 +13,7 @@ import Animated, {
   useAnimatedStyle,
   withSpring,
 } from "react-native-reanimated";
-import { Mail, Lock, Eye, EyeOff } from "lucide-react-native";
+import { Mail, Lock, Eye, EyeOff, AlertCircle } from "lucide-react-native";
 import { router } from "expo-router";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { auth } from "@/config/firebase";
@@ -22,6 +21,9 @@ import { AuthHeader } from "@/components/auth/AuthHeader";
 import { SocialButtons } from "@/components/auth/SocialButtons";
 import Toast from "react-native-toast-message";
 import { LoadingOverlay } from "@/components/LoadingOverlay";
+import { AlertModal } from "@/components/ui/AlertModal";
+import { useQueryClient } from "@tanstack/react-query";
+import { fetchTrendingStories, fetchAllStories } from "@/data/stories";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -30,20 +32,40 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [alertInfo, setAlertInfo] = useState<{
+    title: string;
+    message: string;
+  } | null>(null);
   const scale = useSharedValue(1);
   const buttonStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
   }));
+  const queryClient = useQueryClient();
 
   const handleSubmit = async () => {
     if (!email || !password) {
-      Alert.alert("Missing Info", "Please enter email and password.");
+      setAlertInfo({
+        title: "Missing Info",
+        message: "Please enter email and password.",
+      });
       return;
     }
 
     setLoading(true);
     try {
       await signInWithEmailAndPassword(auth, email, password);
+
+      // Home ka data pehle se prefetch kar lo (Splash screen jaisa hi
+      // pattern) — taaki jab tak "Welcome back" toast dikhe aur navigation
+      // ho, Home turant ready mile, koi cold-start lag na ho
+      queryClient.prefetchQuery({
+        queryKey: ["trendingStories"],
+        queryFn: () => fetchTrendingStories(1, 10),
+      });
+      queryClient.prefetchQuery({
+        queryKey: ["newArrivals"],
+        queryFn: () => fetchAllStories(undefined, 1, 5),
+      });
 
       Toast.show({
         type: "success",
@@ -52,6 +74,10 @@ export default function Login() {
       });
 
       router.replace("/(tabs)");
+      // setLoading(false) yahan jaan-bujh kar NAHI hai — success case me
+      // overlay tab tak dikhta rahega jab tak navigation se ye screen
+      // khud unmount na ho jaye. Isse neeche chhupa hua form/login screen
+      // ek flash ke liye kabhi visible nahi hota beech transition me.
     } catch (error: any) {
       let message = "Something went wrong. Please try again.";
       if (
@@ -64,9 +90,8 @@ export default function Login() {
       } else if (error.code === "auth/invalid-email") {
         message = "Please enter a valid email address.";
       }
-      Alert.alert("Login Failed", message);
-    } finally {
-      setLoading(false);
+      setAlertInfo({ title: "Login Failed", message });
+      setLoading(false); // sirf error case me hi loader hataana hai
     }
   };
 
@@ -104,7 +129,6 @@ export default function Login() {
 
             {/* Password */}
             <View className="relative justify-center">
-              {/* Lock Icon */}
               <View className="absolute left-4 z-10">
                 <Lock size={20} color="#a07855" />
               </View>
@@ -122,7 +146,6 @@ export default function Login() {
                 className="w-full pl-12 pr-12 py-3.5 rounded-xl bg-sepia-100 border border-sepia-300 text-brown-900"
               />
 
-              {/* Eye Icon */}
               <Pressable
                 onPress={() => setShowPassword((prev) => !prev)}
                 className="absolute right-4 z-10"
@@ -175,6 +198,13 @@ export default function Login() {
       </KeyboardAvoidingView>
 
       <LoadingOverlay visible={loading} />
+
+      <AlertModal
+        visible={!!alertInfo}
+        title={alertInfo?.title ?? ""}
+        message={alertInfo?.message ?? ""}
+        onDismiss={() => setAlertInfo(null)}
+      />
     </View>
   );
 }

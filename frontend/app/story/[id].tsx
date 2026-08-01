@@ -5,7 +5,6 @@ import {
   Pressable,
   ScrollView,
   ActivityIndicator,
-  Share,
 } from "react-native";
 import { Image } from "expo-image";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,24 +15,22 @@ import {
   ArrowLeft,
   Heart,
   Bookmark,
-  Share2,
-  MoreVertical,
   MessageCircle,
+  UserPlus,
+  UserCheck,
 } from "lucide-react-native";
 import { fetchStoryById, incrementReadCount } from "@/data/stories";
 import ScreenWrapper from "@/components/screen-wrapper";
 import { useAuth } from "@/context/AuthContext";
 import { toggleBookmark, checkBookmarkStatus } from "@/data/bookmarks";
 import { toggleLike, checkLikeStatus } from "@/data/likes";
+import { toggleFollow, checkFollowStatus } from "@/data/follow";
 import Toast from "react-native-toast-message";
 import { CommentsModal } from "@/components/story/CommentsModal";
 import { fetchCommentCount } from "@/data/comments";
 import { getContentFont } from "@/utils/textHelpers";
 import { recordRead } from "@/data/readHistory";
-import { StoryReaderSkeleton } from "@/components/skeletons/StoryReaderSkeleton";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Alert } from "react-native";
-import { StyleSheet } from "react-native";
 
 function formatCount(count: number): string {
   if (count >= 1000) return `${(count / 1000).toFixed(1)}k`;
@@ -43,10 +40,10 @@ function formatCount(count: number): string {
 export default function StoryReader() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
+  const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const [isCommentsOpen, setIsCommentsOpen] = useState(false);
   const [readTracked, setReadTracked] = useState(false);
-  const insets = useSafeAreaInsets();
 
   const { data: story, isLoading: loading } = useQuery({
     queryKey: ["story", id],
@@ -72,9 +69,14 @@ export default function StoryReader() {
     enabled: !!user && !!id,
   });
 
+  const { data: isFollowingAuthor = false } = useQuery({
+    queryKey: ["followStatus", user?.uid, story?.authorId],
+    queryFn: () => checkFollowStatus(user!.uid, story!.authorId),
+    enabled: !!user && !!story?.authorId && user.uid !== story?.authorId,
+  });
+
   const likesCount = story?.likesCount ?? 0;
 
-  // Read count + read history — sirf ek baar chalna chahiye jab story pehli baar load ho
   useEffect(() => {
     if (story && id && !readTracked) {
       incrementReadCount(id);
@@ -85,8 +87,10 @@ export default function StoryReader() {
 
   if (loading) {
     return (
-      <ScreenWrapper edges={["top"]}>
-        <StoryReaderSkeleton />
+      <ScreenWrapper>
+        <View className="flex-1 items-center justify-center">
+          <ActivityIndicator size="large" color="#c17f3a" />
+        </View>
       </ScreenWrapper>
     );
   }
@@ -105,15 +109,7 @@ export default function StoryReader() {
     .split("\n")
     .filter((p: string) => p.trim().length > 0);
 
-  const handleShare = async () => {
-    try {
-      await Share.share({
-        message: `"${story.title}" by ${story.author} — Read it on Shrutika! 📖`,
-      });
-    } catch (error) {
-      console.log("Share error:", error);
-    }
-  };
+  const isOwnStory = user?.uid === story.authorId;
 
   const handleLikeToggle = async () => {
     if (!user || !id) return;
@@ -139,6 +135,27 @@ export default function StoryReader() {
     });
   };
 
+  const handleFollowToggle = async () => {
+    if (!user || !story.authorId) return;
+    const newStatus = await toggleFollow(
+      user.uid,
+      user.displayName || "Someone",
+      story.authorId,
+    );
+    queryClient.invalidateQueries({
+      queryKey: ["followStatus", user.uid, story.authorId],
+    });
+    queryClient.invalidateQueries({
+      queryKey: ["followCounts", story.authorId],
+    });
+    Toast.show({
+      type: "success",
+      text1: newStatus
+        ? `Following ${story.author}`
+        : `Unfollowed ${story.author}`,
+    });
+  };
+
   return (
     <ScreenWrapper edges={["top"]}>
       {/* Header */}
@@ -159,41 +176,12 @@ export default function StoryReader() {
         >
           {story.title}
         </Text>
-        <Pressable
-          onPress={() => {
-            Alert.alert(story?.title || "Options", "", [
-              { text: "Share", onPress: handleShare },
-              {
-                text: "Copy Link",
-                onPress: () => {
-                  Toast.show({
-                    type: "success",
-                    text1: "Link copied (feature coming soon)",
-                  });
-                },
-              },
-              {
-                text: "Report",
-                style: "destructive",
-                onPress: () => {
-                  Toast.show({
-                    type: "success",
-                    text1: "Story reported. Thank you.",
-                  });
-                },
-              },
-              { text: "Cancel", style: "cancel" },
-            ]);
-          }}
-          className="p-2 rounded-full active:bg-sepia-200"
-        >
-          <MoreVertical size={20} color="#3d2b1f" />
-        </Pressable>
+        <View style={{ width: 36 }} />
       </BlurView>
 
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 100 + insets.bottom }}
+        contentContainerStyle={{ paddingBottom: 130 + insets.bottom }}
       >
         {/* Hero Section */}
         <View style={{ width: "100%", height: 256, overflow: "hidden" }}>
@@ -201,7 +189,13 @@ export default function StoryReader() {
             <View style={{ flex: 1, justifyContent: "flex-end", padding: 24 }}>
               <Image
                 source={{ uri: story.coverImage }}
-                style={StyleSheet.absoluteFillObject}
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                }}
                 contentFit="cover"
                 transition={200}
                 cachePolicy="memory-disk"
@@ -310,12 +304,15 @@ export default function StoryReader() {
       </ScrollView>
 
       {/* Bottom Action Bar */}
+      {/* Bottom Action Bar */}
       <View
-        className="absolute bottom-0 left-0 right-0 border-t border-sepia-200 flex-row items-center justify-around bg-sepia-50/95"
+        className="absolute bottom-0 left-0 right-0 flex-row items-center justify-around bg-sepia-50/95"
         style={{
           paddingTop: 16,
-          paddingBottom: 16 + insets.bottom,
+          paddingBottom: insets.bottom + 12, // 👈 device ke safe area + thoda extra breathing room
           paddingHorizontal: 16,
+          borderTopWidth: 1,
+          borderTopColor: "#f0dfc0",
         }}
       >
         <Pressable onPress={handleLikeToggle} className="items-center gap-1">
@@ -351,10 +348,21 @@ export default function StoryReader() {
           </Text>
         </Pressable>
 
-        <Pressable onPress={handleShare} className="items-center gap-1">
-          <Share2 size={24} color="#7a5c44" />
-          <Text className="text-[10px] font-medium text-brown-600">Share</Text>
-        </Pressable>
+        {!isOwnStory && (
+          <Pressable
+            onPress={handleFollowToggle}
+            className="items-center gap-1"
+          >
+            {isFollowingAuthor ? (
+              <UserCheck size={24} color="#c17f3a" />
+            ) : (
+              <UserPlus size={24} color="#7a5c44" />
+            )}
+            <Text className="text-[10px] font-medium text-brown-600">
+              {isFollowingAuthor ? "Following" : "Follow"}
+            </Text>
+          </Pressable>
+        )}
       </View>
 
       <CommentsModal

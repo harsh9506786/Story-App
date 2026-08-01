@@ -1,6 +1,7 @@
 import "../global.css";
 import { useEffect } from "react";
-import { Stack } from "expo-router";
+import { withLayoutContext } from "expo-router";
+import { createStackNavigator, CardStyleInterpolators } from "@react-navigation/stack";
 import * as SplashScreen from "expo-splash-screen";
 import {
   SafeAreaProvider,
@@ -33,6 +34,13 @@ const queryClient = new QueryClient({
   },
 });
 
+// Auth flow me jaisa kiya tha — JS-based stack navigator use karte hai
+// taaki push/pop dono directions me symmetric, glitch-free transition ho,
+// aur native swipe-to-go-back bhi built-in mil jaye (custom gesture code
+// ki zaroorat nahi rehti).
+const { Navigator } = createStackNavigator();
+const JsStack = withLayoutContext(Navigator);
+
 export default function RootLayout() {
   const [fontsLoaded] = useFonts({
     PlayfairDisplay: PlayfairDisplay_700Bold,
@@ -56,17 +64,54 @@ export default function RootLayout() {
           <RefreshProvider>
             <FontSizeProvider>
               <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-                <Stack screenOptions={{ headerShown: false }}>
-                  <Stack.Screen name="index" />
-                  <Stack.Screen name="(auth)" />
-                  <Stack.Screen name="(tabs)" />
-                  <Stack.Screen name="settings" />
-                  <Stack.Screen name="edit-profile" />
-                  <Stack.Screen name="notifications" />
-                  <Stack.Screen name="author/[id]" />
-                  <Stack.Screen name="connections/[id]" />
-                  <Stack.Screen name="change-password" />
-                </Stack>
+                <JsStack
+                  screenOptions={{
+                    headerShown: false,
+                    gestureEnabled: true,
+                    gestureDirection: "horizontal",
+                    cardStyleInterpolator: ({ current, layouts }) => ({
+                      cardStyle: {
+                        transform: [
+                          {
+                            translateX: current.progress.interpolate({
+                              inputRange: [0, 1],
+                              outputRange: [layouts.screen.width, 0],
+                            }),
+                          },
+                        ],
+                      },
+                    }),
+                    transitionSpec: {
+                      open: { animation: "timing", config: { duration: 250 } },
+                      close: { animation: "timing", config: { duration: 250 } },
+                    },
+                    // Apna exact sepia-50 hex confirm kar lena tailwind.config.js se
+                    cardStyle: { backgroundColor: "#fef9f0" },
+                  }}
+                >
+                  <JsStack.Screen name="index" />
+                  <JsStack.Screen name="(auth)" />
+                  <JsStack.Screen
+                    name="(tabs)"
+                    options={{
+                      // (tabs) hamesha router.replace() se enter hota hai
+                      // (Splash ya Login se), kabhi "push" nahi hota — isliye
+                      // isko default slide-from-right nahi chahiye, sirf
+                      // seedha appear ho jaye. Baaki screens (category,
+                      // notifications, settings...) apna normal slide
+                      // interpolator rakhenge, kyunki wo alag se declare
+                      // nahi kar rahe (parent ka default use karenge).
+                      cardStyleInterpolator: CardStyleInterpolators.forNoAnimation,
+                    }}
+                  />
+                  <JsStack.Screen name="settings" />
+                  <JsStack.Screen name="edit-profile" />
+                  <JsStack.Screen name="notifications" />
+                  <JsStack.Screen name="author/[id]" />
+                  <JsStack.Screen name="connections/[id]" />
+                  <JsStack.Screen name="change-password" />
+                  <JsStack.Screen name="category/[type]" />
+                </JsStack>
                 <Toast config={toastConfig} />
               </SafeAreaProvider>
             </FontSizeProvider>

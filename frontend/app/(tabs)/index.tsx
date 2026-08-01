@@ -88,7 +88,22 @@ export default function HomeScreen() {
                   >
                     <Bell size={20} color="#7a5c44" />
                     {unreadCount > 0 && (
-                      <View className="absolute top-1.5 right-1.5 w-2 h-2 bg-amber-warm rounded-full" />
+                      <View
+                        className="absolute -top-1 -right-1 bg-red-500 rounded-full items-center justify-center px-1"
+                        style={{
+                          minWidth: 17,
+                          height: 17,
+                          borderWidth: 2,
+                          borderColor: "#fef9f0",
+                        }}
+                      >
+                        <Text
+                          className="text-white font-bold"
+                          style={{ fontSize: 9, lineHeight: 11 }}
+                        >
+                          {unreadCount > 99 ? "99+" : unreadCount}
+                        </Text>
+                      </View>
                     )}
                   </Pressable>
                 </View>

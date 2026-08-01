@@ -6,7 +6,6 @@ import {
   Pressable,
   KeyboardAvoidingView,
   Platform,
-  Alert,
 } from "react-native";
 import Animated, {
   FadeIn,
@@ -14,7 +13,14 @@ import Animated, {
   useAnimatedStyle,
   withSpring,
 } from "react-native-reanimated";
-import { Mail, Lock, User, Eye, EyeOff } from "lucide-react-native";
+import {
+  Mail,
+  Lock,
+  User,
+  Eye,
+  EyeOff,
+  AlertCircle,
+} from "lucide-react-native";
 import { router } from "expo-router";
 import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
 import { auth } from "@/config/firebase";
@@ -24,6 +30,9 @@ import Toast from "react-native-toast-message";
 import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { db } from "@/config/firebase";
 import { LoadingOverlay } from "@/components/LoadingOverlay";
+import { AlertModal } from "@/components/ui/AlertModal";
+import { useQueryClient } from "@tanstack/react-query";
+import { fetchTrendingStories, fetchAllStories } from "@/data/stories";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -33,18 +42,29 @@ export default function Signup() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [alertInfo, setAlertInfo] = useState<{
+    title: string;
+    message: string;
+  } | null>(null);
   const scale = useSharedValue(1);
   const buttonStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
   }));
+  const queryClient = useQueryClient();
 
   const handleSubmit = async () => {
     if (!name || !email || !password) {
-      Alert.alert("Missing Info", "Please fill all fields.");
+      setAlertInfo({
+        title: "Missing Info",
+        message: "Please fill all fields.",
+      });
       return;
     }
     if (password.length < 6) {
-      Alert.alert("Weak Password", "Password must be at least 6 characters.");
+      setAlertInfo({
+        title: "Weak Password",
+        message: "Password must be at least 6 characters.",
+      });
       return;
     }
 
@@ -61,6 +81,18 @@ export default function Signup() {
         createdAt: serverTimestamp(),
       });
 
+      // Home ka data pehle se prefetch kar lo (Splash screen jaisa hi
+      // pattern) — taaki jab tak "Account created" toast dikhe aur
+      // navigation ho, Home turant ready mile, koi cold-start lag na ho
+      queryClient.prefetchQuery({
+        queryKey: ["trendingStories"],
+        queryFn: () => fetchTrendingStories(1, 10),
+      });
+      queryClient.prefetchQuery({
+        queryKey: ["newArrivals"],
+        queryFn: () => fetchAllStories(undefined, 1, 5),
+      });
+
       Toast.show({
         type: "success",
         text1: "Account created 🎉",
@@ -68,6 +100,10 @@ export default function Signup() {
       });
 
       router.replace("/(tabs)");
+      // setLoading(false) yahan jaan-bujh kar NAHI hai — success case me
+      // overlay tab tak dikhta rahega jab tak navigation se ye screen
+      // khud unmount na ho jaye. Isse neeche chhupa hua form ek flash ke
+      // liye kabhi visible nahi hota beech transition me.
     } catch (error: any) {
       let message = "Something went wrong. Please try again.";
       if (error.code === "auth/email-already-in-use") {
@@ -75,9 +111,8 @@ export default function Signup() {
       } else if (error.code === "auth/invalid-email") {
         message = "Please enter a valid email address.";
       }
-      Alert.alert("Signup Failed", message);
-    } finally {
-      setLoading(false);
+      setAlertInfo({ title: "Signup Failed", message });
+      setLoading(false); // sirf error case me hi loader hataana hai
     }
   };
 
@@ -132,7 +167,6 @@ export default function Signup() {
 
             {/* Password */}
             <View className="relative justify-center">
-              {/* Lock Icon */}
               <View className="absolute left-4 z-10">
                 <Lock size={20} color="#a07855" />
               </View>
@@ -150,7 +184,6 @@ export default function Signup() {
                 className="w-full pl-12 pr-12 py-3.5 rounded-xl bg-sepia-100 border border-sepia-300 text-brown-900"
               />
 
-              {/* Eye Icon */}
               <Pressable
                 onPress={() => setShowPassword((prev) => !prev)}
                 className="absolute right-4 z-10"
@@ -195,6 +228,13 @@ export default function Signup() {
       </KeyboardAvoidingView>
 
       <LoadingOverlay visible={loading} />
+
+      <AlertModal
+        visible={!!alertInfo}
+        title={alertInfo?.title ?? ""}
+        message={alertInfo?.message ?? ""}
+        onDismiss={() => setAlertInfo(null)}
+      />
     </View>
   );
 }
