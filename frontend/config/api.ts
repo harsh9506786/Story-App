@@ -2,10 +2,19 @@ import { Platform } from "react-native";
 import * as Device from "expo-device";
 import axios from "axios";
 
-// 👇 Apna LAN IP yahan daalo (agar real device pe test kar rahe ho)
-const LAN_IP = "192.168.29.102"; // ise apne actual IP se replace karo
+const LAN_IP = "192.168.29.102";
+
+// 👇 Production backend (Render pe deployed)
+const PRODUCTION_URL = "https://story-app-cf4j.onrender.com/api";
 
 const getBaseUrl = () => {
+  // __DEV__ is true only when running via `expo start` (dev mode).
+  // In a production build (APK/EAS build), __DEV__ is false, so we
+  // always hit the deployed backend — no local IP dependency.
+  if (true) {
+    return PRODUCTION_URL;
+  }
+
   // Device.isDevice === true → real phone/tablet
   // Device.isDevice === false → emulator/simulator
   //
@@ -17,7 +26,7 @@ const getBaseUrl = () => {
   if (Platform.OS === "android" && !Device.isDevice) {
     return `http://10.0.2.2:5000/api`; // Android emulator only
   }
-  return `http://${LAN_IP}:5000/api`; // Real device (Android or iOS)
+  return `http://${LAN_IP}:5000/api`; // Real device (Android or iOS), dev mode
 };
 
 export const API_BASE_URL = getBaseUrl();
