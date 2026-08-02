@@ -1,5 +1,4 @@
 import "../global.css";
-import { useEffect } from "react";
 import { withLayoutContext } from "expo-router";
 import { createStackNavigator, CardStyleInterpolators } from "@react-navigation/stack";
 import * as SplashScreen from "expo-splash-screen";
@@ -49,11 +48,9 @@ export default function RootLayout() {
     NotoHindiBold: NotoSansDevanagari_700Bold,
   });
 
-  useEffect(() => {
-    if (fontsLoaded) {
-      SplashScreen.hideAsync();
-    }
-  }, [fontsLoaded]);
+  // Splash hiding is now controlled by the index screen (after it
+  // finishes prefetching home data), not here — this avoids a blank
+  // white flash between "fonts ready" and "data ready".
 
   if (!fontsLoaded) return null;
 

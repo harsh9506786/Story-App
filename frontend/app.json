@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "storyVerse",
+    "name": "Shrutika",
     "slug": "storyVerse",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "storyverse",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true
@@ -18,7 +18,11 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.harshvardhan72250.storyVerse"
+      "package": "com.harshvardhan72250.storyVerse",
+      "navigationBar": {
+        "backgroundColor": "#fef9f0",
+        "barStyle": "dark-content"
+      }
     },
     "web": {
       "output": "static",
@@ -33,10 +37,7 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#fef9f0",
-          "dark": {
-            "backgroundColor": "#1a1a2e"
-          }
+          "backgroundColor": "#fef9f0"
         }
       ],
       "expo-font"
