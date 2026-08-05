@@ -1,7 +1,13 @@
 import "../global.css";
+import { useEffect } from "react";
+import { Platform } from "react-native";
 import { withLayoutContext } from "expo-router";
-import { createStackNavigator, CardStyleInterpolators } from "@react-navigation/stack";
+import {
+  createStackNavigator,
+  CardStyleInterpolators,
+} from "@react-navigation/stack";
 import * as SplashScreen from "expo-splash-screen";
+import * as NavigationBar from "expo-navigation-bar";
 import {
   SafeAreaProvider,
   initialWindowMetrics,
@@ -33,10 +39,6 @@ const queryClient = new QueryClient({
   },
 });
 
-// Auth flow me jaisa kiya tha — JS-based stack navigator use karte hai
-// taaki push/pop dono directions me symmetric, glitch-free transition ho,
-// aur native swipe-to-go-back bhi built-in mil jaye (custom gesture code
-// ki zaroorat nahi rehti).
 const { Navigator } = createStackNavigator();
 const JsStack = withLayoutContext(Navigator);
 
@@ -48,9 +50,14 @@ export default function RootLayout() {
     NotoHindiBold: NotoSansDevanagari_700Bold,
   });
 
-  // Splash hiding is now controlled by the index screen (after it
-  // finishes prefetching home data), not here — this avoids a blank
-  // white flash between "fonts ready" and "data ready".
+ useEffect(() => {
+  if (Platform.OS === "android") {
+    (async () => {
+      await NavigationBar.setBackgroundColorAsync("#121212");
+      await NavigationBar.setButtonStyleAsync("light");
+    })();
+  }
+}, []);
 
   if (!fontsLoaded) return null;
 
@@ -82,7 +89,6 @@ export default function RootLayout() {
                       open: { animation: "timing", config: { duration: 250 } },
                       close: { animation: "timing", config: { duration: 250 } },
                     },
-                    // Apna exact sepia-50 hex confirm kar lena tailwind.config.js se
                     cardStyle: { backgroundColor: "#fef9f0" },
                   }}
                 >
@@ -91,14 +97,8 @@ export default function RootLayout() {
                   <JsStack.Screen
                     name="(tabs)"
                     options={{
-                      // (tabs) hamesha router.replace() se enter hota hai
-                      // (Splash ya Login se), kabhi "push" nahi hota — isliye
-                      // isko default slide-from-right nahi chahiye, sirf
-                      // seedha appear ho jaye. Baaki screens (category,
-                      // notifications, settings...) apna normal slide
-                      // interpolator rakhenge, kyunki wo alag se declare
-                      // nahi kar rahe (parent ka default use karenge).
-                      cardStyleInterpolator: CardStyleInterpolators.forNoAnimation,
+                      cardStyleInterpolator:
+                        CardStyleInterpolators.forNoAnimation,
                     }}
                   />
                   <JsStack.Screen name="settings" />

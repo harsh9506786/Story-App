@@ -8,27 +8,31 @@
     "scheme": "storyverse",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
+
     "ios": {
       "supportsTablet": true
     },
+
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#c17f3a",
         "foregroundImage": "./assets/images/adaptive-icon.png"
       },
-      "edgeToEdgeEnabled": true,
+      "edgeToEdgeEnabled": false,
       "predictiveBackGestureEnabled": false,
       "package": "com.harshvardhan72250.storyVerse",
-      "navigationBar": {
-        "backgroundColor": "#fef9f0",
-        "barStyle": "dark-content"
-      }
+     "navigationBar": {
+  "backgroundColor": "#121212",
+  "barStyle": "light-content"
+}
     },
+
     "web": {
       "output": "static",
       "favicon": "./assets/images/favicon.png",
       "bundler": "metro"
     },
+
     "plugins": [
       "expo-router",
       [
@@ -40,21 +44,32 @@
           "backgroundColor": "#fef9f0"
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "expo-navigation-bar",
+        {
+          "style": "dark",
+          "hidden": false
+        }
+      ]
     ],
+
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
     },
+
     "extra": {
       "router": {},
       "eas": {
         "projectId": "27203c9d-6e92-487d-9e68-83a6a0b5a494"
       }
     },
+
     "runtimeVersion": {
       "policy": "appVersion"
     },
+
     "updates": {
       "url": "https://u.expo.dev/27203c9d-6e92-487d-9e68-83a6a0b5a494"
     }

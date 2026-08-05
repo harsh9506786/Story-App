@@ -1,5 +1,19 @@
-import { View, Pressable, Text } from "react-native";
+import { useEffect, useState } from "react";
+import { View, Pressable, Text, ActivityIndicator } from "react-native";
 import Svg, { Path } from "react-native-svg";
+import * as WebBrowser from "expo-web-browser";
+import * as Google from "expo-auth-session/providers/google";
+import { GoogleAuthProvider, signInWithCredential } from "firebase/auth";
+import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
+import { auth, db } from "@/config/firebase";
+import { router } from "expo-router";
+import Toast from "react-native-toast-message";
+import { useQueryClient } from "@tanstack/react-query";
+import { fetchTrendingStories, fetchAllStories } from "@/data/stories";
+
+// Required once per app so the browser-based OAuth flow can close
+// itself and hand control back to the app after Google redirects back.
+WebBrowser.maybeCompleteAuthSession();
 
 function GoogleIcon() {
   return (
@@ -24,18 +38,91 @@ function GoogleIcon() {
   );
 }
 
-function AppleIcon() {
-  return (
-    <Svg width={20} height={20} viewBox="0 0 24 24">
-      <Path
-        d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.04 2.26-.74 3.58-.79 2.12-.04 3.53 1.1 4.28 2.65-3.58 2.04-3.05 6.44.3 7.72-.7 1.81-1.62 3.53-3.24 5.15v-.56zm-4.25-13.8c-.2-2.16 1.66-4.04 3.82-4.14.25 2.33-1.85 4.31-3.82 4.14z"
-        fill="black"
-      />
-    </Svg>
-  );
-}
-
 export function SocialButtons() {
+  const [loading, setLoading] = useState(false);
+  const queryClient = useQueryClient();
+
+  const [, response, promptAsync] = Google.useAuthRequest({
+    webClientId:
+      "373086563499-h1amgvfnskpdf5kn8dc9o72ifctc9nkc.apps.googleusercontent.com",
+    androidClientId:
+      "373086563499-pul2shjg01j3s1d8djnn9ppdnivi9b5h.apps.googleusercontent.com",
+  });
+
+  useEffect(() => {
+    if (response?.type === "success") {
+      const { id_token } = response.params;
+      handleGoogleCredential(id_token);
+    } else if (response?.type === "error") {
+      setLoading(false);
+      Toast.show({
+        type: "error",
+        text1: "Google Sign-In Failed",
+        text2: "Please try again.",
+      });
+    } else if (response?.type === "cancel" || response?.type === "dismiss") {
+      setLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [response]);
+
+  async function handleGoogleCredential(idToken: string) {
+    try {
+      const credential = GoogleAuthProvider.credential(idToken);
+      const userCredential = await signInWithCredential(auth, credential);
+      const user = userCredential.user;
+
+      // Only create the Firestore profile doc the first time this
+      // Google account signs in — merge:true so we never overwrite an
+      // existing user's data on subsequent logins.
+      const userDocRef = doc(db, "users", user.uid);
+      const existingDoc = await getDoc(userDocRef);
+      if (!existingDoc.exists()) {
+        await setDoc(
+          userDocRef,
+          {
+            bio: "📚 New here | Excited to explore great stories!",
+            createdAt: serverTimestamp(),
+          },
+          { merge: true },
+        );
+      }
+
+      // Same prefetch pattern as email/password login — home data is
+      // ready before navigation completes, no cold-start lag.
+      queryClient.prefetchQuery({
+        queryKey: ["trendingStories"],
+        queryFn: () => fetchTrendingStories(1, 10),
+      });
+      queryClient.prefetchQuery({
+        queryKey: ["newArrivals"],
+        queryFn: () => fetchAllStories(undefined, 1, 5),
+      });
+
+      Toast.show({
+        type: "success",
+        text1: "Welcome! 👋",
+        text2: `Signed in as ${user.displayName ?? "Google user"}.`,
+      });
+
+      router.replace("/(tabs)");
+      // loading intentionally stays true here — this screen unmounts
+      // on navigation, same pattern as the email/password forms.
+    } catch (error) {
+      setLoading(false);
+      Toast.show({
+        type: "error",
+        text1: "Sign-In Failed",
+        text2: "Something went wrong. Please try again.",
+      });
+    }
+  }
+
+  const handlePress = () => {
+    setLoading(true);
+    promptAsync();
+  };
+
   return (
     <View className="mt-8">
       <View className="relative items-center justify-center mb-6">
@@ -45,16 +132,20 @@ export function SocialButtons() {
         </Text>
       </View>
 
-      <View className="flex-row gap-4">
-        <Pressable className="flex-1 py-3 flex-row items-center justify-center gap-2 rounded-xl border border-sepia-300 bg-sepia-100 active:bg-sepia-200">
-          <GoogleIcon />
-          <Text className="text-brown-900">Google</Text>
-        </Pressable>
-        <Pressable className="flex-1 py-3 flex-row items-center justify-center gap-2 rounded-xl border border-sepia-300 bg-sepia-100 active:bg-sepia-200">
-          <AppleIcon />
-          <Text className="text-brown-900">Apple</Text>
-        </Pressable>
-      </View>
+      <Pressable
+        onPress={handlePress}
+        disabled={loading}
+        className="w-full py-3 flex-row items-center justify-center gap-2 rounded-xl border border-sepia-300 bg-sepia-100 active:bg-sepia-200"
+      >
+        {loading ? (
+          <ActivityIndicator size="small" color="#a07855" />
+        ) : (
+          <>
+            <GoogleIcon />
+            <Text className="text-brown-900">Continue with Google</Text>
+          </>
+        )}
+      </Pressable>
     </View>
   );
 }
